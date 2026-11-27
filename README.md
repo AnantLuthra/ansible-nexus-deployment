@@ -41,6 +41,8 @@ ansible_ssh_private_key_file=~/.ssh/your-private-key
 ansible_python_interpreter=/usr/bin/python3
 ```
 
+`ansible.cfg` sets `hosts` as the default inventory for this project.
+
 Update `my-vars.yaml` as needed. The playbook uses `nexus_download_url` to
 choose the Nexus archive to install.
 
@@ -49,8 +51,8 @@ choose the Nexus archive to install.
 From the project directory:
 
 ```bash
-ansible-playbook --syntax-check -i hosts deploy-nexus.yaml
-ansible-playbook -i hosts deploy-nexus.yaml
+ansible-playbook --syntax-check deploy-nexus.yaml
+ansible-playbook deploy-nexus.yaml
 ```
 
 After deployment, Nexus should be reachable at
