@@ -1,4 +1,4 @@
-# ansible-nexus-deployment
+# Ansible Nexus Deployment
 
 An Ansible playbook that installs and starts Sonatype Nexus Repository on a
 remote Debian/Ubuntu-style server.
