@@ -1,0 +1,110 @@
+---
+- name: Install openjdk & net-tools
+  hosts: webserver
+  vars_files:
+    - "my-vars.yaml"
+  tasks:
+    - name: update apt repo and cache
+      apt: update_cache=yes force_apt_get=yes cache_valid_time=3600
+    - name: install openjdk & net-tools
+      apt:
+        pkg:
+          - openjdk-8-jre-headless
+          - net-tools
+
+- name: Downloading & unpacking sonatype nexus
+  hosts: webserver
+  vars_files:
+    - "my-vars.yaml"
+  tasks:
+    - name: check if nexus folder already exists
+      stat:
+        path: /opt/nexus
+      register: stat_result
+    - name: download & unpack sonatype file
+      ansible.builtin.unarchive:
+        src: "{{nexus_download_url}}"
+        dest: "/opt"
+        remote_src: yes
+      when: not stat_result.stat.exists
+    - name: find nexus folder
+      find:
+        paths: /opt
+        pattern: "nexus-*"
+        file_type: directory
+      register: find_result
+    - name: rename nexus folder
+      shell: mv {{find_result.files[0].path}} /opt/nexus
+      when: not stat_result.stat.exists
+
+- name: create nexus user to own nexus folders
+  hosts: webserver
+  vars_files:
+    - "my-vars.yaml"
+  tasks:
+    - name: ensure nexus group exists
+      group:
+        name: nexus
+        state: present
+    - name: create nexus user
+      user:
+        name: nexus
+        group: nexus
+    - name: make nexus user owner of nexus folder
+      file:
+        path: /opt/nexus
+        state: directory
+        owner: nexus
+        group: nexus
+        recurse: yes
+    - name: make nexus user owner of sonatype-work folder
+      file:
+        path: /opt/sonatype-work
+        state: directory
+        owner: nexus
+        group: nexus
+        recurse: yes
+    
+- name: Start nexus play with nexus user
+  become: True
+  become_user: nexus
+  hosts: webserver
+  vars_files:
+    - "my-vars.yaml"
+  tasks:
+    - name: set run_as_user to nexus
+      lineinfile:
+        path: /opt/nexus/bin/nexus.rc
+        line: 'run_as_user="nexus"'
+        create: yes
+        owner: nexus
+        group: nexus
+        mode: "0644"
+    - name: start nexus
+      command: /opt/nexus/bin/nexus start
+    
+
+- name: Verify nexus running
+  hosts: webserver
+  tasks:
+    - name: Confirming nexus process status
+      ansible.builtin.shell: ps aux | grep nexus
+      register: ps_status
+
+    - debug: msg={{ps_status.stdout_lines}}
+
+    - name: Wait for Nexus port 8081 to open
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 8081
+        state: started
+        delay: 10
+        timeout: 120
+
+    - name: Check listening ports with netstat
+      ansible.builtin.shell: netstat -plnt
+      register: netstat_status
+
+    - name: Print listening ports
+      ansible.builtin.debug:
+        var: netstat_status.stdout_lines
